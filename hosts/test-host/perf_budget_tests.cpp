@@ -180,6 +180,28 @@ bool test_top_three_contributors()
     CHECK(p1 < p2);
     CHECK(p2 < p3);
 
+    // Eviction: scopes arrive in ascending cost order so the top-3 table
+    // must shift entries out as bigger scopes appear.
+    PerfBudgetTracker ascending;
+    CHECK(ascending.record("d.asi", 1000));
+    CHECK(ascending.record("c.asi", 5000));
+    CHECK(ascending.record("b.asi", 20000));
+    CHECK(ascending.record("a.asi", 50000));
+    ascending.end_frame();
+    snap = ascending.snapshot();
+    CHECK(std::strstr(snap.last_hitch, "a.asi 50000us") != nullptr);
+    CHECK(std::strstr(snap.last_hitch, "b.asi 20000us") != nullptr);
+    CHECK(std::strstr(snap.last_hitch, "c.asi 5000us") != nullptr);
+    CHECK(std::strstr(snap.last_hitch, "d.asi") == nullptr);
+    const char* pa = std::strstr(snap.last_hitch, "a.asi");
+    const char* pb = std::strstr(snap.last_hitch, "b.asi");
+    const char* pc = std::strstr(snap.last_hitch, "c.asi");
+    CHECK(pa != nullptr);
+    CHECK(pb != nullptr);
+    CHECK(pc != nullptr);
+    CHECK(pa < pb);
+    CHECK(pb < pc);
+
     // Single contributor still works.
     PerfBudgetTracker single;
     CHECK(single.record("only.asi", 20000));
